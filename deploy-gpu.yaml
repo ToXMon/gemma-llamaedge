@@ -1,0 +1,53 @@
+# ─────────────────────────────────────────────
+# Akash SDL - Gemma 4 LlamaEdge (GPU)
+# WasmEdge 0.14.1 + LlamaEdge 0.29.0 + medgemma-4b-it
+# ─────────────────────────────────────────────
+version: "2.0"
+
+services:
+  gemma-api:
+    image: ghcr.io/toxmon/gemma-llamaedge:cuda12-latest
+    expose:
+      - port: 8080
+        as: 80
+        to:
+          - global: true
+        http_options:
+          max_body_size: 10485760
+    env:
+      - WASMEDGE_PLUGIN_PATH=/opt/wasmedge/plugin
+
+profiles:
+  compute:
+    gemma-api:
+      resources:
+        cpu:
+          units: 2
+        memory:
+          size: 8Gi
+        storage:
+          size: 1Gi
+        gpu:
+          units: 1
+          attributes:
+            vendor:
+              nvidia:
+                - model: a100
+                - model: h100
+                - model: rtx4090
+                - model: rtx4080
+                - model: rtx3090
+                - model: v100
+
+  placement:
+    akash:
+      pricing:
+        gemma-api:
+          denom: uact
+          amount: 20000
+
+deployment:
+  gemma-api:
+    akash:
+      profile: gemma-api
+      count: 1
