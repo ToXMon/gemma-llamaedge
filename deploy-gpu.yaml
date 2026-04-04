@@ -6,7 +6,7 @@ version: "2.0"
 
 services:
   gemma-api:
-    image: ghcr.io/toxmon/gemma-llamaedge:UPDATE_AFTER_CI_BUILD  # Replace with SHA from CI
+    image: ghcr.io/toxmon/gemma-llamaedge:ccc38e6
     expose:
       - port: 8080
         as: 80
