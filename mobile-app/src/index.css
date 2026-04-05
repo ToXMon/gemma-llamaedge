@@ -1,0 +1,16 @@
+@import 'tailwindcss';
+
+:root {
+  --bg-dark: #0f0a1a;
+  --bg-card: #1a1228;
+  --text: #e8e0f0;
+  --text-muted: #8b7fa0;
+  --accent-purple: #a855f7;
+}
+
+body {
+  background: var(--bg-dark);
+  color: var(--text);
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+}

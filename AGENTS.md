@@ -1,82 +1,146 @@
-# Gemma 4 LlamaEdge — Root Agent Context
+# Gemma 4 Hybrid Mobile App — Root Agent Context
 
 ## What This Does
-Gemma 4 (medgemma-4b-it) running server-side on Akash GPU via LlamaEdge.
-OpenAI-compatible API on port 8080. Bundled Chatbot UI. Zero client-side downloads.
+Hybrid AI chat app: runs SmolLM2-135M (100.6 MB) locally via WASM on mobile, with one-tap fallback to Gemma 4 via LlamaEdge server on Akash GPU. Zero setup, works on any device.
+
+## Why Hybrid (Not Pure Local)
+Gemma 4 CANNOT run locally on mobile. Research confirmed:
+- Smallest Gemma (3 1B IQ2_M) = 638.8 MB — 2x mobile WASM memory limit (~300 MB)
+- Gemma's 256K vocabulary creates ~200 MB embedding floor — no quantization can break through
+- WASM linear memory shares JS heap address space — allocating >300 MB kills the tab
+- No Q1 quantization exists for any Gemma variant
+
+Full research: `/a0/usr/workdir/gemma-llamaedge/mobile-wasm-research.md`
 
 ## Architecture
 
 ```
-Akash GPU Container (nvidia/cuda:12.2.0)
-├── WasmEdge 0.14.1 runtime
-├── wasi_nn-ggml CUDA plugin
-├── medgemma-4b-it-Q4_K_M.gguf (2.49 GB, text-only)
-├── llama-api-server.wasm (OpenAI-compatible API)
-├── chatbot-ui/ (bundled web UI)
-└── Port 8080 → API + Web UI
+Mobile Browser
+├── SmolLM2-135M Q4_K_M (100.6 MB) — LOCAL via wllama (llama.cpp WASM)
+│   └── 1-8 tok/s, simple Q&A only, "toy" quality
+├── Gemma 4 medgemma-4b — SERVER via LlamaEdge API on Akash GPU
+│   └── ~60 tok/s, full reasoning, requires internet
+└── Auto-switch: local for speed, server for quality
+
+Akash Deployment (2 services)
+├── Service 1: nginx (static frontend) — port 80
+│   ├── COOP/COEP headers for SharedArrayBuffer (required by wllama)
+│   └── Vite React build with wllama WASM
+└── Service 2: LlamaEdge GPU (existing) — port 8080 internal
+    ├── medgemma-4b-it-Q4_K_M.gguf (2.49 GB)
+    └── OpenAI-compatible API at /v1/chat/completions
 ```
 
-## Reference Pattern
-Based on https://github.com/ToXMon/phi-3-mini-4k-llamaedge.git
-- Dockerfile.cuda12: multi-stage build, nvidia/cuda:12.2.0 base
-- WasmEdge 0.14.1 (NOT 0.15.0 — ABI mismatch with LlamaEdge 0.29.0)
-- LlamaEdge 0.29.0 API server WASM
-- Chatbot UI from LlamaEdge releases
+## Local Model Details
+- Model: SmolLM2-135M-Instruct Q4_K_M
+- Download: https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q4_K_M.gguf
+- Size: 100.6 MB
+- Framework: @wllama/wllama (v2.3.6, llama.cpp WASM wrapper)
+- Speed: 1-8 tok/s on mobile (varies by device)
+- Quality: Simple Q&A only, no reasoning capability
+- Chat template: smolLM2 (built into wllama)
 
-## Model Details
-- Model: second-state/medgemma-4b-it-GGUF on HuggingFace
-- Quantization: Q4_K_M (2.49 GB) — good quality/size balance
+## Server Model Details (existing LlamaEdge deployment)
+- Model: medgemma-4b-it Q4_K_M (2.49 GB)
+- API: OpenAI-compatible at /v1/chat/completions
 - Prompt template: gemma-3
-- Context size: 128000
-- TRADE-OFF: This is TEXT-ONLY (no vision). The mmproj-f16.gguf exists but LlamaEdge multimodal support is unconfirmed.
+- Context: 128000 tokens
+- Endpoint: http://gemma-api:8080 (internal Akash DNS)
 
-## CRITICAL: Exact LlamaEdge Command
+## Frontend Tech Stack
+- Vite + React + TypeScript + Tailwind CSS v4
+- @wllama/wllama for local WASM inference
+- Fetch API for server inference (OpenAI-compatible)
+- PWA manifest for installability
 
+## CRITICAL: wllama Inference Pattern
+```typescript
+import { Wllama } from '@wllama/wllama';
+
+const wllama = new Wllama({
+  'SmolLM2-135M': {
+    mf: 'https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q4_K_M.gguf',
+  },
+}, {
+  allowOffline: true,
+  progressCallback: (loaded, total) => { /* progress */ },
+});
+
+await wllama.loadModel('SmolLM2-135M');
+const reply = await wllama.createCompletion(prompt, { nPredict: 256 });
 ```
-wasmedge --dir .:. --dir chatbot-ui:/app/chatbot-ui \
-  --nn-preload default:GGML:AUTO:medgemma-4b-it-Q4_K_M.gguf \
-  llama-api-server.wasm \
-  --model-name medgemma-4b \
-  --prompt-template gemma-3 \
-  --ctx-size 128000 \
-  --port 8080 \
-  --web-ui chatbot-ui
+
+## CRITICAL: Server Inference Pattern (OpenAI-compatible)
+```typescript
+const res = await fetch('/api/chat', {  // proxied to gemma-api:8080
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    model: 'medgemma-4b',
+    messages: [{ role: 'user', content: text }],
+    max_tokens: 512,
+  }),
+});
 ```
 
-## Dockerfile Pattern (from reference)
-1. FROM nvidia/cuda:12.2.0-runtime-ubuntu22.04 AS builder
-2. Install curl, ca-certificates
-3. Download WasmEdge 0.14.1 manylinux tarball → extract to /opt/wasmedge/bin + /opt/wasmedge/lib
-4. Download wasi_nn-ggml CUDA plugin → extract to /opt/wasmedge/plugin
-5. Download GGUF model from HuggingFace → /app/
-6. Download llama-api-server.wasm → /app/
-7. Download chatbot-ui.tar.gz → extract to /app/chatbot-ui/
-8. FROM nvidia/cuda:12.2.0-runtime-ubuntu22.04 (runtime stage)
-9. Install libgomp1, ca-certificates
-10. COPY --from=builder /opt/wasmedge /opt/wasmedge
-11. COPY --from=builder /app /app
-12. ENV PATH, LD_LIBRARY_PATH, WASMEDGE_PLUGIN_PATH
-13. WORKDIR /app, EXPOSE 8080
-14. ENTRYPOINT with exact command above
+## CRITICAL: nginx COOP/COEP Headers
+wllama REQUIRES SharedArrayBuffer which REQUIRES cross-origin isolation:
+```nginx
+add_header Cross-Origin-Opener-Policy "same-origin" always;
+add_header Cross-Origin-Embedder-Policy "credentialless" always;
+```
+Use `credentialless` NOT `require-corp` — `require-corp` breaks external resources (fonts, CDN).
 
-## Akash SDL Pattern (from reference deploy-gpu.yaml)
+## CRITICAL: Mobile Safety
+- NEVER use WebGPU on mobile — pre-detect via userAgent and skip entirely
+- wllama uses WASM threads (SharedArrayBuffer) — works on iOS Safari 15.2+, Chrome Android 92+
+- Model download (100.6 MB) should show progress with MB counter
+- Auto-detect: if wllama fails to load, fall back to server-only mode
+
+## Akash SDL Pattern (2 services)
 - version: '2.0'
-- GPU section: vendor nvidia, models: a100/h100/rtx4090/rtx4080/rtx3090/v100
-- Resources: 2 CPU, 8Gi memory, 1Gi storage, 1 GPU
+- Service `web`: nginx serving static frontend on port 80 globally
+  - http_options with COOP/COEP headers, max_body_size 10485760
+  - env: SERVER_URL=http://gemma-api:8080 (internal DNS)
+- Service `gemma-api`: existing LlamaEdge GPU container on port 8080 (internal only, NOT global)
+  - env: WASMEDGE_PLUGIN_PATH=/opt/wasmedge/plugin
+- GPU compute for gemma-api: nvidia vendor, a100/h100/rtx4090/rtx4080/rtx3090/v100
+- CPU compute for web: 0.5 CPU, 512Mi memory, 1Gi storage
 - denom: uact (user-confirmed, NOT uakt from skill template)
-- Port 8080 exposed as 80 globally
-- http_options: max_body_size 10485760
-- env: WASMEDGE_PLUGIN_PATH=/opt/wasmedge/plugin
+- Image for web: ghcr.io/toxmon/gemma-llamaedge:mobile-wasm (after CI build)
+- Image for gemma-api: ghcr.io/toxmon/gemma-llamaedge:ccc38e6 (existing)
 
 ## Key Warnings
-- WasmEdge 0.15.0 has ABI mismatch with LlamaEdge 0.29.0 → MUST use 0.14.1
-- Plugin .so name: libwasmedgePluginWasiNN.so (same in 0.14.1 and 0.15.0)
-- Always verify wasmedge binary and plugin .so exist after download (|| exit 1)
-- GGUF model URL must be exact: https://huggingface.co/second-state/medgemma-4b-it-GGUF/resolve/main/medgemma-4b-it-Q4_K_M.gguf
+- wllama model URL must be exact HuggingFace resolve link
+- COEP `credentialless` not `require-corp` — critical for fonts/CDN
+- gemma-api service is INTERNAL only (no global expose) — frontend reaches it via Akash internal DNS
+- SmolLM2 quality is "toy" — set user expectations in UI
+- First load downloads 100.6 MB model — show progress prominently
+
+## File Structure
+```
+mobile-app/
+├── src/
+│   ├── App.tsx              # Main app with mode toggle
+│   ├── lib/
+│   │   ├── local.ts         # wllama SmolLM2 inference
+│   │   ├── server.ts        # LlamaEdge API calls
+│   │   └── types.ts         # Shared types
+│   ├── components/
+│   │   ├── ChatMessage.tsx
+│   │   ├── ModeToggle.tsx   # Local / Server / Auto switch
+│   │   ├── LoadScreen.tsx   # Model download progress
+│   │   └── PrivacyBadge.tsx
+│   ├── index.css            # Tailwind v4
+│   └── main.tsx
+├── nginx.conf               # COOP/COEP + try_files
+├── Dockerfile                # Multi-stage: node → nginx
+├── deploy-hybrid.yaml        # 2-service SDL
+└── package.json
+```
 
 ## Deployment
-- GitHub: ToXMon/gemma-llamaedge
-- CI: GitHub Actions → GHCR (linux/amd64, NO cross-build — CUDA images are amd64 only)
-- Akash: deploy-gpu.yaml with uact denom, GPU compute
-- Manifest: provider-services v0.11.1 with --auth-type jwt
+- GitHub: ToXMon/gemma-llamaedge, branch: mobile-wasm
+- CI: GitHub Actions → GHCR (linux/amd64)
+- Akash: deploy-hybrid.yaml with 2 services (web + gemma-api)
 - Wallet: deployer (akash199g9c5cmfpa70pnkq0m4j9dem43wsnrn253efn)

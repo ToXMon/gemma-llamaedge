@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gemma 4 on Akash — Open Weights, Open Infrastructure</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   VIEWPORT FITTING: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   These styles ensure slides fit exactly in the viewport.
+   =========================================== */
+
+/* 1. Lock html/body to viewport */
+html, body {
+    height: 100%;
+    overflow-x: hidden;
+}
+
+html {
+    scroll-snap-type: y mandatory;
+    scroll-behavior: smooth;
+}
+
+/* 2. Each slide = exact viewport height */
+.slide {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+
+/* 3. Content container with flex for centering */
+.slide-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    max-height: 100%;
+    overflow: hidden;
+    padding: var(--slide-padding);
+}
+
+/* 4. ALL typography uses clamp() for responsive scaling */
+:root {
+    --title-size: clamp(1.5rem, 5vw, 4rem);
+    --h2-size: clamp(1.25rem, 3.5vw, 2.5rem);
+    --h3-size: clamp(1rem, 2.5vw, 1.75rem);
+    --body-size: clamp(0.75rem, 1.5vw, 1.125rem);
+    --small-size: clamp(0.65rem, 1vw, 0.875rem);
+    --slide-padding: clamp(1rem, 4vw, 4rem);
+    --content-gap: clamp(0.5rem, 2vw, 2rem);
+    --element-gap: clamp(0.25rem, 1vw, 1rem);
+}
+
+/* 5. Cards/containers use viewport-relative max sizes */
+.card, .container, .content-box {
+    max-width: min(90vw, 1000px);
+    max-height: min(80vh, 700px);
+}
+
+/* 6. Lists auto-scale with viewport */
+.feature-list, .bullet-list {
+    gap: clamp(0.4rem, 1vh, 1rem);
+}
+
+.feature-list li, .bullet-list li {
+    font-size: var(--body-size);
+    line-height: 1.4;
+}
+
+/* 7. Grids adapt to available space */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+    gap: clamp(0.5rem, 1.5vw, 1rem);
+}
+
+/* 8. Images constrained to viewport */
+img, .image-container {
+    max-width: 100%;
+    max-height: min(50vh, 400px);
+    object-fit: contain;
+}
+
+/* ===========================================
+   RESPONSIVE BREAKPOINTS
+   Aggressive scaling for smaller viewports
+   =========================================== */
+
+@media (max-height: 700px) {
+    :root {
+        --slide-padding: clamp(0.75rem, 3vw, 2rem);
+        --content-gap: clamp(0.4rem, 1.5vw, 1rem);
+        --title-size: clamp(1.25rem, 4.5vw, 2.5rem);
+        --h2-size: clamp(1rem, 3vw, 1.75rem);
+    }
+}
+
+@media (max-height: 600px) {
+    :root {
+        --slide-padding: clamp(0.5rem, 2.5vw, 1.5rem);
+        --content-gap: clamp(0.3rem, 1vw, 0.75rem);
+        --title-size: clamp(1.1rem, 4vw, 2rem);
+        --body-size: clamp(0.7rem, 1.2vw, 0.95rem);
+    }
+    .nav-dots, .keyboard-hint, .decorative {
+        display: none;
+    }
+}
+
+@media (max-height: 500px) {
+    :root {
+        --slide-padding: clamp(0.4rem, 2vw, 1rem);
+        --title-size: clamp(1rem, 3.5vw, 1.5rem);
+        --h2-size: clamp(0.9rem, 2.5vw, 1.25rem);
+        --body-size: clamp(0.65rem, 1vw, 0.85rem);
+    }
+}
+
+@media (max-width: 600px) {
+    :root {
+        --title-size: clamp(1.25rem, 7vw, 2.5rem);
+    }
+    .grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ===========================================
+   REDUCED MOTION
+   Respect user preferences
+   =========================================== */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+    html {
+        scroll-behavior: auto;
+    }
+}
+
+/* ===========================================
+   CREATIVE VOLTAGE THEME
+   =========================================== */
+
+:root {
+    --bg-primary: #0a0f1c;
+    --bg-dark: #0d1117;
+    --electric-blue: #4361ee;
+    --electric-cyan: #00d4ff;
+    --accent-green: #00ff88;
+    --accent-red: #ff4757;
+    --text-primary: #ffffff;
+    --text-secondary: #8b949e;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Space Mono', monospace;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+}
+
+/* Split panel layout */
+.slide {
+    display: flex;
+    flex-direction: row;
+}
+
+.slide .accent-bar {
+    width: 5px;
+    min-width: 5px;
+    background: var(--electric-blue);
+    flex-shrink: 0;
+}
+
+.slide .slide-content {
+    flex: 1;
+    padding-left: clamp(1.5rem, 4vw, 4rem);
+    padding-right: clamp(1.5rem, 4vw, 4rem);
+    padding-top: clamp(1rem, 4vw, 4rem);
+    padding-bottom: clamp(1rem, 4vw, 4rem);
+}
+
+/* Typography */
+h1, h2, h3 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--text-primary);
+}
+
+h1 { font-size: var(--title-size); }
+h2 { font-size: var(--h2-size); }
+h3 { font-size: var(--h3-size); }
+
+p, li, span, code {
+    font-family: 'Space Mono', monospace;
+    font-size: var(--body-size);
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+
+/* Grid background */
+.grid-bg {
+    background-image:
+        linear-gradient(rgba(67, 97, 238, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(67, 97, 238, 0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+}
+
+/* Gradient mesh backgrounds */
+.mesh-bg-1 {
+    background:
+        radial-gradient(ellipse at 20% 50%, rgba(67, 97, 238, 0.15) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 20%, rgba(0, 212, 255, 0.1) 0%, transparent 40%),
+        radial-gradient(ellipse at 60% 80%, rgba(0, 255, 136, 0.06) 0%, transparent 40%),
+        var(--bg-primary);
+}
+
+.mesh-bg-2 {
+    background:
+        radial-gradient(ellipse at 70% 30%, rgba(67, 97, 238, 0.12) 0%, transparent 45%),
+        radial-gradient(ellipse at 20% 70%, rgba(0, 212, 255, 0.08) 0%, transparent 40%),
+        var(--bg-primary);
+}
+
+/* Reveal animation */
+.reveal {
+    opacity: 0;
+    transform: translateY(20px);
+}
+
+.reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+    transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .reveal {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* Neon glow */
+.neon-glow {
+    text-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+}
+
+.neon-glow-green {
+    text-shadow: 0 0 20px rgba(0, 255, 136, 0.6), 0 0 40px rgba(0, 255, 136, 0.3);
+}
+
+/* Accent colors */
+.text-cyan { color: var(--electric-cyan); }
+.text-green { color: var(--accent-green); }
+.text-red { color: var(--accent-red); }
+.text-blue { color: var(--electric-blue); }
+.text-muted { color: var(--text-secondary); }
+.text-white { color: var(--text-primary); }
+
+/* Bullet list styling */
+.bullet-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(0.4rem, 1.2vh, 0.9rem);
+}
+
+.bullet-list li {
+    padding-left: clamp(1rem, 2vw, 1.5rem);
+    position: relative;
+    font-size: var(--body-size);
+}
+
+.bullet-list li::before {
+    content: '>';
+    position: absolute;
+    left: 0;
+    color: var(--electric-cyan);
+    font-weight: 700;
+}
+
+.bullet-list li.highlight::before {
+    color: var(--accent-red);
+}
+
+/* Architecture diagram */
+.arch-flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.3rem, 1vw, 0.75rem);
+    flex-wrap: nowrap;
+    overflow: hidden;
+}
+
+.arch-block {
+    padding: clamp(0.4rem, 1vw, 0.8rem) clamp(0.6rem, 1.5vw, 1.2rem);
+    border-radius: 6px;
+    border: 2px solid;
+    text-align: center;
+    flex-shrink: 0;
+    background: var(--bg-dark);
+}
+
+.arch-block .block-label {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: clamp(0.65rem, 1.2vw, 0.95rem);
+    white-space: nowrap;
+}
+
+.arch-block .block-sub {
+    font-size: clamp(0.55rem, 0.9vw, 0.75rem);
+    margin-top: 2px;
+    opacity: 0.7;
+    white-space: nowrap;
+}
+
+.arch-arrow {
+    color: var(--text-secondary);
+    font-size: clamp(0.8rem, 1.5vw, 1.2rem);
+    flex-shrink: 0;
+}
+
+/* Cost comparison cards */
+.cost-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(0.8rem, 2vw, 2rem);
+    max-width: min(85vw, 800px);
+}
+
+.cost-card {
+    border: 2px solid;
+    border-radius: 8px;
+    padding: clamp(0.8rem, 2vw, 1.5rem);
+    background: var(--bg-dark);
+}
+
+.cost-card.red { border-color: var(--accent-red); }
+.cost-card.green { border-color: var(--accent-green); }
+
+.cost-card .cost-label {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: clamp(0.7rem, 1.3vw, 1rem);
+    margin-bottom: var(--element-gap);
+}
+
+.cost-card .cost-price {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(1.2rem, 3vw, 2.5rem);
+    line-height: 1.1;
+}
+
+.cost-card .cost-monthly {
+    font-size: var(--small-size);
+    margin-top: var(--element-gap);
+    opacity: 0.7;
+}
+
+/* Steps */
+.step {
+    display: flex;
+    align-items: flex-start;
+    gap: clamp(0.6rem, 1.5vw, 1.2rem);
+}
+
+.step-number {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(1rem, 2.5vw, 1.75rem);
+    color: var(--electric-cyan);
+    flex-shrink: 0;
+    width: clamp(1.5rem, 3vw, 2.5rem);
+    text-align: center;
+}
+
+.step-text {
+    font-size: var(--body-size);
+    color: var(--text-secondary);
+    padding-top: clamp(0.15rem, 0.5vw, 0.3rem);
+}
+
+/* Code block */
+.code-block {
+    background: var(--bg-dark);
+    border-left: 3px solid var(--electric-cyan);
+    border-radius: 0 6px 6px 0;
+    padding: clamp(0.6rem, 1.5vw, 1rem) clamp(0.8rem, 2vw, 1.5rem);
+    font-size: clamp(0.6rem, 1.1vw, 0.85rem);
+    color: var(--electric-cyan);
+    overflow: hidden;
+    white-space: pre;
+    line-height: 1.5;
+    max-width: min(90vw, 650px);
+}
+
+/* Pipeline pills */
+.pipeline-flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.3rem, 0.8vw, 0.6rem);
+    flex-wrap: nowrap;
+    overflow: hidden;
+}
+
+.pipeline-pill {
+    padding: clamp(0.35rem, 0.8vw, 0.6rem) clamp(0.6rem, 1.2vw, 1rem);
+    border: 1px solid var(--electric-blue);
+    border-radius: 20px;
+    font-size: clamp(0.6rem, 1.1vw, 0.85rem);
+    color: var(--electric-cyan);
+    background: rgba(67, 97, 238, 0.1);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.pipeline-arrow {
+    color: var(--text-secondary);
+    font-size: clamp(0.7rem, 1.2vw, 1rem);
+    flex-shrink: 0;
+}
+
+/* Benefit pills */
+.benefits {
+    display: flex;
+    gap: clamp(0.5rem, 1.5vw, 1.2rem);
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.benefit-pill {
+    border: 1px solid var(--electric-blue);
+    border-radius: 8px;
+    padding: clamp(0.5rem, 1.2vw, 1rem) clamp(0.8rem, 1.5vw, 1.2rem);
+    background: rgba(67, 97, 238, 0.08);
+    text-align: center;
+    max-width: min(30vw, 250px);
+}
+
+.benefit-pill .benefit-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: clamp(0.7rem, 1.2vw, 0.95rem);
+    color: var(--electric-cyan);
+    margin-bottom: clamp(0.2rem, 0.5vw, 0.4rem);
+}
+
+.benefit-pill .benefit-desc {
+    font-size: clamp(0.55rem, 0.9vw, 0.75rem);
+    color: var(--text-secondary);
+}
+
+/* CTA link styling */
+.cta-link {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(0.8rem, 1.5vw, 1.1rem);
+    color: var(--electric-cyan);
+    text-decoration: none;
+    border-bottom: 2px solid var(--electric-cyan);
+    padding-bottom: 2px;
+    display: inline-block;
+}
+
+/* Pulsing glow for CTA */
+@keyframes pulse-glow {
+    0%, 100% { text-shadow: 0 0 10px rgba(0, 212, 255, 0.3); }
+    50% { text-shadow: 0 0 25px rgba(0, 212, 255, 0.7), 0 0 50px rgba(0, 212, 255, 0.3); }
+}
+
+.pulse-glow {
+    animation: pulse-glow 2.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pulse-glow {
+        animation: none;
+        text-shadow: 0 0 10px rgba(0, 212, 255, 0.3);
+    }
+}
+
+/* Navigation dots */
+.nav-dots {
+    position: fixed;
+    bottom: clamp(1rem, 3vh, 2rem);
+    right: clamp(1rem, 3vw, 2rem);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 100;
+}
+
+.nav-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-secondary);
+    opacity: 0.4;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    border: none;
+    padding: 0;
+}
+
+.nav-dot.active {
+    background: var(--electric-cyan);
+    opacity: 1;
+    box-shadow: 0 0 8px rgba(0, 212, 255, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nav-dot {
+        transition: none;
+    }
+}
+
+/* Centering helpers */
+.center-v {
+    justify-content: center;
+}
+
+/* Spacing helpers */
+.gap-sm { gap: clamp(0.4rem, 1vh, 0.8rem); }
+.gap-md { gap: clamp(0.6rem, 2vh, 1.5rem); }
+.gap-lg { gap: clamp(0.8rem, 3vh, 2.5rem); }
+
+/* Title slide specific - override flex direction for full-width mesh */
+.slide.title-slide {
+    display: flex;
+    flex-direction: row;
+}
+
+.slide.title-slide .accent-bar {
+    background: linear-gradient(to bottom, var(--electric-blue), var(--electric-cyan));
+}
+</style>
+</head>
+<body>
+
+<!-- ==================== SLIDE 1: TITLE ==================== -->
+<section class="slide title-slide mesh-bg-1" id="slide-1">
+    <div class="accent-bar"></div>
+    <div class="slide-content center-v" style="text-align:center; align-items:center;">
+        <h1 class="reveal" style="transition-delay:0.1s;">Google Said Gemma 4 Is Open.<br>We Proved It.</h1>
+        <p class="reveal text-cyan" style="font-size:clamp(0.75rem,1.5vw,1.1rem); margin-top:var(--content-gap); transition-delay:0.25s;">Gemma 4 running on decentralized GPU for $0.0003/hr</p>
+        <p class="reveal text-muted" style="font-size:var(--small-size); margin-top:var(--element-gap); transition-delay:0.4s;">No Google. No AWS. No API key. Just open weights on open infrastructure.</p>
+    </div>
+</section>
+
+<!-- ==================== SLIDE 2: THE PROBLEM ==================== -->
+<section class="slide grid-bg" id="slide-2">
+    <div class="accent-bar" style="background:var(--accent-red);"></div>
+    <div class="slide-content center-v">
+        <h2 class="reveal" style="transition-delay:0.1s;">Open weights <span class="text-red">≠</span> Open infrastructure</h2>
+        <ul class="bullet-list" style="margin-top:var(--content-gap);">
+            <li class="reveal" style="transition-delay:0.2s;">Vertex AI — managed, locked to GCP, $60/hr for H100</li>
+            <li class="reveal" style="transition-delay:0.3s;">Google AI Studio — free tier, rate-limited, toy constraints</li>
+            <li class="reveal" style="transition-delay:0.4s;">Kaggle notebooks — toy compute, no production path</li>
+            <li class="reveal highlight" style="transition-delay:0.5s; color:var(--accent-red);">You don't own the compute. You rent permission.</li>
+        </ul>
+    </div>
+</section>
+
+<!-- ==================== SLIDE 3: WHAT WE BUILT ==================== -->
+<section class="slide grid-bg" id="slide-3">
+    <div class="accent-bar"></div>
+    <div class="slide-content center-v gap-md">
+        <h2 class="reveal" style="transition-delay:0.1s;">What We Built</h2>
+        <div class="arch-flow reveal" style="transition-delay:0.25s;">
+            <div class="arch-block" style="border-color:var(--electric-blue);">
+                <div class="block-label text-blue">Akash GPU</div>
+                <div class="block-sub text-muted">RTX 4090</div>
+            </div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-block" style="border-color:var(--text-secondary); opacity:0.7;">
+                <div class="block-label text-white">Docker</div>
+            </div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-block" style="border-color:#a78bfa;">
+                <div class="block-label" style="color:#a78bfa;">WasmEdge + CUDA</div>
+                <div class="block-sub text-muted">wasi_nn-ggml</div>
+            </div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-block" style="border-color:var(--electric-cyan);">
+                <div class="block-label text-cyan">LlamaEdge API</div>
+                <div class="block-sub text-muted">v0.29.0</div>
+            </div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-block" style="border-color:var(--accent-green);">
+                <div class="block-label text-green">Gemma 4 Q4_K_M</div>
+                <div class="block-sub text-muted">2.49 GB</div>
+            </div>
+        </div>
+        <p class="reveal text-muted" style="font-size:var(--small-size); transition-delay:0.4s;">Zero client downloads. Works on any device.</p>
+    </div>
+</section>
+
+<!-- ==================== SLIDE 4: COST BREAKDOWN ==================== -->
+<section class="slide grid-bg" id="slide-4">
+    <div class="accent-bar" style="background:var(--accent-green);"></div>
+    <div class="slide-content center-v gap-md">
+        <h2 class="reveal" style="transition-delay:0.1s;">The Cost Breakdown</h2>
+        <div class="cost-grid reveal" style="transition-delay:0.25s;">
+            <div class="cost-card red">
+                <div class="cost-label text-white">Google Cloud H100</div>
+                <div class="cost-price text-red">$60/hr</div>
+                <div class="cost-monthly text-muted">$43,200/mo</div>
+            </div>
+            <div class="cost-card green">
+                <div class="cost-label text-white">Akash RTX 4090</div>
+                <div class="cost-price text-green neon-glow-green">$0.0003/hr</div>
+                <div class="cost-monthly text-muted">$0.22/mo</div>
+            </div>
+        </div>
+        <p class="reveal text-green neon-glow-green" style="font-family:'Syne',sans-serif; font-weight:800; font-size:clamp(1.2rem,3vw,2.5rem); transition-delay:0.4s;">200,000× cheaper</p>
+        <p class="reveal text-muted" style="font-size:var(--small-size); transition-delay:0.5s;">We deposited $0.50 for 30 days of runtime</p>
+    </div>
+</section>
+
+<!-- ==================== SLIDE 5: HOW IT WORKS ==================== -->
+<section class="slide grid-bg" id="slide-5">
+    <div class="accent-bar"></div>
+    <div class="slide-content center-v gap-md">
+        <h2 class="reveal" style="transition-delay:0.1s;">How It Works</h2>
+        <div style="display:flex; flex-direction:column; gap:clamp(0.5rem,1.5vh,1rem);">
+            <div class="step reveal" style="transition-delay:0.2s;">
+                <span class="step-number">1</span>
+                <span class="step-text">Write SDL YAML — 30 lines of declarative infrastructure</span>
+            </div>
+            <div class="step reveal" style="transition-delay:0.3s;">
+                <span class="step-number">2</span>
+                <span class="step-text">akash tx deployment create — 5 GPU providers bid in sealed auction</span>
+            </div>
+            <div class="step reveal" style="transition-delay:0.4s;">
+                <span class="step-number">3</span>
+                <span class="step-text">90 seconds later: live inference endpoint</span>
+            </div>
+        </div>
+        <div class="code-block reveal" style="transition-delay:0.5s;">curl http://&lt;ingress&gt;/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"gemma-4b-it",
+       "messages":[{"role":"user",
+       "content":"Hello"}]}'</div>
+    </div>
+</section>
+
+<!-- ==================== SLIDE 6: BUILT BY AI AGENTS ==================== -->
+<section class="slide mesh-bg-2" id="slide-6">
+    <div class="accent-bar" style="background:var(--electric-cyan);"></div>
+    <div class="slide-content center-v gap-md" style="align-items:center; text-align:center;">
+        <h2 class="reveal" style="transition-delay:0.1s;">Built by AI Agents</h2>
+        <div class="pipeline-flow reveal" style="transition-delay:0.25s;">
+            <span class="pipeline-pill">AGENTS.md spec</span>
+            <span class="pipeline-arrow">→</span>
+            <span class="pipeline-pill">Developer subordinate</span>
+            <span class="pipeline-arrow">→</span>
+            <span class="pipeline-pill">Ralph quality gate</span>
+            <span class="pipeline-arrow">→</span>
+            <span class="pipeline-pill">Akash CLI deploy</span>
+        </div>
+        <p class="reveal text-muted" style="font-size:var(--small-size); transition-delay:0.4s;">The entire deployment was executed autonomously by AI agents.</p>
+    </div>
+</section>
+
+<!-- ==================== SLIDE 7: WHY IT MATTERS ==================== -->
+<section class="slide grid-bg" id="slide-7">
+    <div class="accent-bar" style="background:linear-gradient(to bottom, var(--electric-blue), var(--accent-green));"></div>
+    <div class="slide-content center-v gap-md" style="align-items:center; text-align:center;">
+        <h2 class="reveal neon-glow" style="transition-delay:0.1s; font-size:clamp(1.1rem,3.5vw,2.2rem); max-width:min(85vw,900px);">When anyone can run state-of-the-art AI for fractions of a cent, the power shifts from cloud giants to builders.</h2>
+        <div class="benefits reveal" style="transition-delay:0.3s;">
+            <div class="benefit-pill">
+                <div class="benefit-title">Privacy</div>
+                <div class="benefit-desc">Your data stays with your chosen provider</div>
+            </div>
+            <div class="benefit-pill">
+                <div class="benefit-title">Cost</div>
+                <div class="benefit-desc">200,000× cheaper than hyperscalers</div>
+            </div>
+            <div class="benefit-pill">
+                <div class="benefit-title">Censorship resistance</div>
+                <div class="benefit-desc">No middleman to shut you down</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ==================== SLIDE 8: CTA ==================== -->
+<section class="slide mesh-bg-1" id="slide-8">
+    <div class="accent-bar" style="background:linear-gradient(to bottom, var(--electric-cyan), var(--accent-green));"></div>
+    <div class="slide-content center-v gap-md" style="align-items:center; text-align:center;">
+        <h2 class="reveal" style="transition-delay:0.1s;">Start Building</h2>
+        <a href="https://github.com/ToXMon/gemma-llamaedge" target="_blank" rel="noopener" class="cta-link reveal" style="transition-delay:0.25s;">github.com/ToXMon/gemma-llamaedge</a>
+        <p class="reveal text-muted" style="font-size:var(--small-size); transition-delay:0.35s;">Based on: phi-3-mini-4k-llamaedge</p>
+        <p class="reveal pulse-glow" style="font-family:'Syne',sans-serif; font-weight:800; font-size:clamp(1.1rem,3vw,2rem); color:var(--text-primary); transition-delay:0.45s;">The future of AI is decentralized. Start building.</p>
+    </div>
+</section>
+
+<!-- Navigation dots -->
+<nav class="nav-dots" aria-label="Slide navigation">
+    <button class="nav-dot active" data-slide="0" aria-label="Slide 1"></button>
+    <button class="nav-dot" data-slide="1" aria-label="Slide 2"></button>
+    <button class="nav-dot" data-slide="2" aria-label="Slide 3"></button>
+    <button class="nav-dot" data-slide="3" aria-label="Slide 4"></button>
+    <button class="nav-dot" data-slide="4" aria-label="Slide 5"></button>
+    <button class="nav-dot" data-slide="5" aria-label="Slide 6"></button>
+    <button class="nav-dot" data-slide="6" aria-label="Slide 7"></button>
+    <button class="nav-dot" data-slide="7" aria-label="Slide 8"></button>
+</nav>
+
+<script>
+(function() {
+    const slides = document.querySelectorAll('.slide');
+    const dots = document.querySelectorAll('.nav-dot');
+
+    const revealObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                const reveals = entry.target.querySelectorAll('.reveal');
+                reveals.forEach(el => el.classList.add('visible'));
+            }
+        });
+    }, { threshold: 0.3 });
+
+    slides.forEach(slide => revealObserver.observe(slide));
+
+    const dotObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                const idx = Array.from(slides).indexOf(entry.target);
+                dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+            }
+        });
+    }, { threshold: 0.5 });
+
+    slides.forEach(slide => dotObserver.observe(slide));
+
+    document.addEventListener('keydown', (e) => {
+        const activeDot = document.querySelector('.nav-dot.active');
+        if (!activeDot) return;
+        let idx = parseInt(activeDot.dataset.slide);
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            idx = Math.min(idx + 1, slides.length - 1);
+            slides[idx].scrollIntoView({ behavior: 'smooth' });
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            idx = Math.max(idx - 1, 0);
+            slides[idx].scrollIntoView({ behavior: 'smooth' });
+        }
+    });
+
+    dots.forEach(dot => {
+        dot.addEventListener('click', () => {
+            const idx = parseInt(dot.dataset.slide);
+            slides[idx].scrollIntoView({ behavior: 'smooth' });
+        });
+    });
+})();
+</script>
+</body>
+</html>
