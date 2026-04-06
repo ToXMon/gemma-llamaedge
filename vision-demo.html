@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MedGemma 4B Vision — Powered by LlamaEdge on Akash</title>
+<style>
+  :root {
+    --bg-primary: #0d1117;
+    --bg-secondary: #161b22;
+    --bg-tertiary: #21262d;
+    --border: #30363d;
+    --text-primary: #e6edf3;
+    --text-secondary: #8b949e;
+    --accent-orange: #f97316;
+    --accent-green: #22c55e;
+    --accent-cyan: #06b6d4;
+    --radius: 12px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 24px 16px;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+  header h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent-orange), var(--accent-green));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 6px;
+  }
+  header p {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+  }
+  .config-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 24px;
+    align-items: center;
+  }
+  .config-bar label {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+  .config-bar input {
+    flex: 1;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .config-bar input:focus {
+    border-color: var(--accent-orange);
+  }
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 700px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  .panel-title {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .panel-title .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+  }
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 32px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent-orange);
+    background: rgba(249, 115, 22, 0.05);
+  }
+  .drop-zone .icon {
+    font-size: 2.5rem;
+    margin-bottom: 8px;
+  }
+  .drop-zone .hint {
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+  }
+  .drop-zone .browse-link {
+    color: var(--accent-orange);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .preview-container {
+    display: none;
+    position: relative;
+  }
+  .preview-container img {
+    max-width: 100%;
+    max-height: 280px;
+    border-radius: 8px;
+    display: block;
+    margin: 0 auto;
+  }
+  .preview-container .clear-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: rgba(0,0,0,0.7);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 28px; height: 28px;
+    cursor: pointer;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .prompt-input {
+    width: 100%;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    resize: vertical;
+    min-height: 60px;
+    outline: none;
+    font-family: inherit;
+    transition: border-color 0.2s;
+  }
+  .prompt-input:focus {
+    border-color: var(--accent-orange);
+  }
+  .actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .btn {
+    padding: 10px 20px;
+    border-radius: 8px;
+    border: none;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent-orange), #ea580c);
+    color: #fff;
+  }
+  .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-primary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+  }
+  .btn-secondary {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--text-secondary); }
+  .response-panel {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    min-height: 120px;
+  }
+  .response-text {
+    font-size: 0.95rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .response-text.placeholder {
+    color: var(--text-secondary);
+    font-style: italic;
+  }
+  .spinner {
+    display: inline-block;
+    width: 18px; height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent-orange);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .meta-bar {
+    display: flex;
+    gap: 16px;
+    margin-top: 12px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+  }
+  .meta-bar span { display: flex; align-items: center; gap: 4px; }
+  .json-toggle {
+    margin-top: 16px;
+  }
+  .json-toggle summary {
+    cursor: pointer;
+    color: var(--accent-cyan);
+    font-size: 0.8rem;
+    user-select: none;
+  }
+  .json-block {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 8px;
+    overflow-x: auto;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 0.75rem;
+    color: var(--accent-green);
+    max-height: 300px;
+    overflow-y: auto;
+  }
+  .error-msg {
+    color: #f87171;
+    font-size: 0.9rem;
+  }
+  footer {
+    text-align: center;
+    margin-top: 40px;
+    padding: 20px 0;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    border-top: 1px solid var(--border);
+  }
+  .status-dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    margin-right: 4px;
+  }
+  .status-dot.ready { background: var(--accent-green); }
+  .status-dot.loading { background: var(--accent-orange); animation: pulse 1s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>MedGemma 4B Vision</h1>
+    <p>Multimodal inference powered by LlamaEdge on Akash Network GPU</p>
+  </header>
+
+  <!-- API Config -->
+  <div class="config-bar">
+    <label>🔗 API URL</label>
+    <input type="text" id="apiUrl" value="http://localhost:8080" placeholder="http://your-akash-provider:8080">
+  </div>
+
+  <!-- Main Grid -->
+  <div class="main-grid">
+    <!-- Left: Image Upload -->
+    <div class="panel">
+      <div class="panel-title">
+        <span class="dot" style="background:var(--accent-orange)"></span>
+        Image Input
+      </div>
+      <div id="dropZone" class="drop-zone">
+        <div class="icon">📷</div>
+        <div class="hint">Drag & drop an image here<br>or <span class="browse-link" onclick="fileInput.click()">browse files</span></div>
+        <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:8px">PNG, JPG, GIF, WebP • max 10MB</div>
+      </div>
+      <div id="previewContainer" class="preview-container">
+        <img id="previewImg" src="" alt="Preview">
+        <button class="clear-btn" onclick="clearImage()" title="Remove image">✕</button>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" style="display:none">
+    </div>
+
+    <!-- Right: Prompt & Actions -->
+    <div class="panel">
+      <div class="panel-title">
+        <span class="dot" style="background:var(--accent-green)"></span>
+        Prompt
+      </div>
+      <textarea id="promptInput" class="prompt-input" rows="3" placeholder="Describe what you see in this image.">Describe what you see in this image.</textarea>
+      <div class="actions">
+        <button id="sendBtn" class="btn btn-primary" onclick="sendRequest()" disabled>
+          🚀 Analyze Image
+        </button>
+        <button class="btn btn-secondary" onclick="clearAll()">
+          🗑️ Clear
+        </button>
+      </div>
+      <div style="margin-top:16px;font-size:0.8rem;color:var(--text-secondary)">
+        <div style="margin-bottom:4px"><strong>Model:</strong> medgemma-4b-it (Q4_K_M)</div>
+        <div style="margin-bottom:4px"><strong>Template:</strong> gemma-3</div>
+        <div><strong>Context:</strong> 128K tokens • Single image only</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Response -->
+  <div class="response-panel">
+    <div class="panel-title">
+      <span class="dot" style="background:var(--accent-cyan)"></span>
+      Model Response
+      <span id="statusIndicator" style="margin-left:auto">
+        <span class="status-dot ready"></span> Ready
+      </span>
+    </div>
+    <div id="responseText" class="response-text placeholder">
+      Upload an image and click Analyze to get a response from MedGemma 4B.
+    </div>
+    <div id="metaBar" class="meta-bar" style="display:none">
+      <span>⏱️ <span id="latency">—</span></span>
+      <span>📝 <span id="tokenCount">—</span></span>
+      <span>📊 <span id="finishReason">—</span></span>
+    </div>
+    <details class="json-toggle">
+      <summary>📋 View JSON Payload</summary>
+      <pre id="jsonPayload" class="json-block">{}</pre>
+    </details>
+  </div>
+
+  <footer>
+    Built with 🔥 WasmEdge + LlamaEdge + Akash Network
+  </footer>
+</div>
+
+<script>
+  const dropZone = document.getElementById('dropZone');
+  const previewContainer = document.getElementById('previewContainer');
+  const previewImg = document.getElementById('previewImg');
+  const fileInput = document.getElementById('fileInput');
+  const promptInput = document.getElementById('promptInput');
+  const sendBtn = document.getElementById('sendBtn');
+  const responseText = document.getElementById('responseText');
+  const metaBar = document.getElementById('metaBar');
+  const statusIndicator = document.getElementById('statusIndicator');
+
+  let base64Image = null;
+  let mimeType = null;
+
+  // Drag & Drop
+  dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('drag-over');
+  });
+  dropZone.addEventListener('dragleave', () => {
+    dropZone.classList.remove('drag-over');
+  });
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+  });
+  dropZone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length) handleFile(e.target.files[0]);
+  });
+
+  function handleFile(file) {
+    if (!file.type.startsWith('image/')) {
+      alert('Please upload an image file (PNG, JPG, GIF, WebP)');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      alert('Image too large. Maximum 10MB.');
+      return;
+    }
+    mimeType = file.type;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target.result;
+      base64Image = dataUrl.split(',')[1];
+      previewImg.src = dataUrl;
+      dropZone.style.display = 'none';
+      previewContainer.style.display = 'block';
+      sendBtn.disabled = false;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function clearImage() {
+    base64Image = null;
+    mimeType = null;
+    previewImg.src = '';
+    dropZone.style.display = 'flex';
+    previewContainer.style.display = 'none';
+    fileInput.value = '';
+    sendBtn.disabled = true;
+  }
+
+  function clearAll() {
+    clearImage();
+    responseText.textContent = 'Upload an image and click Analyze to get a response from MedGemma 4B.';
+    responseText.classList.add('placeholder');
+    metaBar.style.display = 'none';
+    document.getElementById('jsonPayload').textContent = '{}';
+  }
+
+  async function sendRequest() {
+    if (!base64Image) return;
+    const apiUrl = document.getElementById('apiUrl').value.replace(/\/+$/, '');
+    const prompt = promptInput.value.trim() || 'Describe what you see in this image.';
+
+    const payload = {
+      model: 'medgemma-4b',
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'text', text: prompt },
+          { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Image}` } }
+        ]
+      }],
+      max_tokens: 512
+    };
+
+    // Show payload
+    const displayPayload = JSON.parse(JSON.stringify(payload));
+    displayPayload.messages[0].content[1].image_url.url = `data:${mimeType};base64,<...${base64Image.length} chars...>`;
+    document.getElementById('jsonPayload').textContent = JSON.stringify(displayPayload, null, 2);
+
+    // UI state
+    sendBtn.disabled = true;
+    sendBtn.innerHTML = '<span class="spinner"></span> Processing...';
+    responseText.textContent = '';
+    responseText.classList.remove('placeholder');
+    responseText.classList.remove('error-msg');
+    metaBar.style.display = 'none';
+    statusIndicator.innerHTML = '<span class="status-dot loading"></span> Inference running...';
+
+    const startTime = performance.now();
+
+    try {
+      const resp = await fetch(`${apiUrl}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const elapsed = ((performance.now() - startTime) / 1000).toFixed(1);
+      const data = await resp.json();
+
+      if (!resp.ok) {
+        throw new Error(data.error?.message || data.message || `HTTP ${resp.status}`);
+      }
+
+      const content = data.choices?.[0]?.message?.content || 'No response content';
+      responseText.textContent = content;
+
+      // Meta
+      document.getElementById('latency').textContent = `${elapsed}s`;
+      document.getElementById('tokenCount').textContent =
+        data.usage ? `${data.usage.completion_tokens} tokens` : '—';
+      document.getElementById('finishReason').textContent =
+        data.choices?.[0]?.finish_reason || '—';
+      metaBar.style.display = 'flex';
+      statusIndicator.innerHTML = '<span class="status-dot ready"></span> Complete';
+
+    } catch (err) {
+      responseText.textContent = `Error: ${err.message}`;
+      responseText.classList.add('error-msg');
+      statusIndicator.innerHTML = '<span class="status-dot" style="background:#f87171"></span> Error';
+    } finally {
+      sendBtn.disabled = false;
+      sendBtn.innerHTML = '🚀 Analyze Image';
+    }
+  }
+
+  // Keyboard shortcut
+  promptInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && base64Image) {
+      sendRequest();
+    }
+  });
+</script>
+</body>
+</html>
