@@ -297,7 +297,7 @@
   <!-- API Config -->
   <div class="config-bar">
     <label>🔗 API URL</label>
-    <input type="text" id="apiUrl" value="http://localhost:8080" placeholder="http://your-akash-provider:8080">
+    <input type="text" id="apiUrl" value="https://gttjfll1bh9ijcmhr41a3ppu10.ingress.4090.aesservices.net" placeholder="http://your-akash-provider:8080">
   </div>
 
   <!-- Main Grid -->
@@ -454,7 +454,7 @@
         role: 'user',
         content: [
           { type: 'text', text: prompt },
-          { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Image}` } }
+          { type: 'image_url', image_url: { url: base64Image } }
         ]
       }],
       max_tokens: 512
