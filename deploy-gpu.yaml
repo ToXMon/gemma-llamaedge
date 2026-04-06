@@ -6,7 +6,7 @@ version: "2.0"
 
 services:
   gemma-api:
-    image: ghcr.io/toxmon/gemma-llamaedge:ccc38e6
+    image: ghcr.io/toxmon/gemma-llamaedge:4beed57
     expose:
       - port: 8080
         as: 80
